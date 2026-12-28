@@ -84,6 +84,13 @@ Controller、Command Handler 和 Client 只负责参数与结果转发，不暴�
 用于表达一条逻辑安装绑定，而不是一次安装流水。相同能力资源重新安装、升级或补写版本时应复用同一主键，
 避免同一逻辑绑定因重复保存落成多条记录；版本号仍单独存储，不参与绑定主键生成。
 
+## 独占安装绑定
+
+Provider 可通过 `CapabilityProvider#replaceOtherInstalledResourceBindings()` 声明资源按
+`type + dataId` 独占安装。能力市场保存 Provider 返回的资源时，会在当前事务中删除其他
+`capabilityId` 对相同资源实体的旧绑定，再保存当前能力的绑定。未声明独占的 Provider
+仍保留多个能力共享同一数据实体的语义。
+
 ## 已安装资源详情
 
 `CapabilityResourceInstallEntity#toResource()` 返回 `InstalledResourceDetail`，
