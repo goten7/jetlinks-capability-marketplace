@@ -43,6 +43,19 @@ public interface CapabilityProvider {
     }
 
     /**
+     * 是否按资源类型和数据 ID 独占安装绑定。
+     *
+     * <p>开启后，安装编排在保存当前能力返回的资源前，会删除其他 capabilityId
+     * 对相同 {@code type + dataId} 的旧绑定，再保存当前能力绑定。默认不启用，
+     * 以兼容允许多个能力共享同一数据实体的资源类型。</p>
+     *
+     * @return 是否替换其他能力对相同数据实体的安装绑定
+     */
+    default boolean replaceOtherInstalledResourceBindings() {
+        return false;
+    }
+
+    /**
      * 安装能力.
      *
      * <p>返回结果表示本次安装目标范围内最终应保留的完整资源集合，而不是仅包含实际发生变更的增量集合。

@@ -135,6 +135,9 @@ public class DefaultCapabilityResourceManager implements CapabilityResourceManag
                             .stream()
                             .map(resource -> CapabilityResourceInstallEntity.from(resource, pkg))
                             .toList();
+                        if (provider.replaceOtherInstalledResourceBindings()) {
+                            task = task.then(deleteConflictingInstalledResources(pkg.getInfo().getId(), entities));
+                        }
                         task = task.then(
                             resourceRepository
                                 .save(entities)
@@ -235,7 +238,34 @@ public class DefaultCapabilityResourceManager implements CapabilityResourceManag
     }
 
     /**
-     * Provider 上下文可能跨越 RPC 边界，只传递 marketplace-core 中定义的基础资源契约。
+     * 删除其他能力对当前安装结果的旧绑定，当前能力的记录由后续 save 统一写入。
+     */
+    private Mono<Void> deleteConflictingInstalledResources(String capabilityId,
+                                                           Collection<CapabilityResourceInstallEntity> resources) {
+        if (!StringUtils.hasText(capabilityId) || CollectionUtils.isEmpty(resources)) {
+            return Mono.empty();
+        }
+        return Flux
+            .fromIterable(resources)
+            .filter(resource -> StringUtils.hasText(resource.getType())
+                && StringUtils.hasText(resource.getDataId()))
+            .collect(LinkedHashMap<String, Set<String>>::new,
+                     (mapping, resource) -> mapping
+                         .computeIfAbsent(resource.getType(), ignore -> new LinkedHashSet<>())
+                         .add(resource.getDataId()))
+            .flatMapMany(mapping -> Flux
+                .fromIterable(mapping.entrySet())
+                .concatMap(entry -> resourceRepository
+                    .createDelete()
+                    .where(CapabilityResourceInstallEntity::getType, entry.getKey())
+                    .in(CapabilityResourceInstallEntity::getDataId, entry.getValue())
+                    .not(CapabilityResourceInstallEntity::getCapabilityId, capabilityId)
+                    .execute()))
+            .then();
+    }
+
+    /**
+     * Provider 上下文可能跨 RPC 边界，只传递 marketplace-core 中定义的基础资源契约。
      */
     private List<InstalledResource> toProviderInstalledResources(List<CapabilityResourceInstallEntity> resources) {
         if (CollectionUtils.isEmpty(resources)) {
